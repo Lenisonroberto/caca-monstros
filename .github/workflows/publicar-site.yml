@@ -1,0 +1,48 @@
+# Publica o site do jogo (GitHub Pages) com a última atualização da nuvem.
+# Roda sozinho a cada 30 minutos (só republica quando sai atualização nova), a cada mudança aqui no repositório,
+# e na mão em Actions › "Publicar o site do jogo" › Run workflow.
+name: Publicar o site do jogo
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Republicar mesmo sem atualização nova'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Baixar a última versão do jogo (confere assinatura e arquivos)
+        id: montar
+        env:
+          URL_SITE: https://lenisonroberto.github.io/caca-monstros/
+          FORCAR: ${{ github.event_name == 'push' || inputs.forcar == true }}
+        run: node montar-site.mjs
+      - uses: actions/configure-pages@v5
+        if: steps.montar.outputs.mudou == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.montar.outputs.mudou == 'true'
+        with:
+          path: site
+      - id: deploy
+        if: steps.montar.outputs.mudou == 'true'
+        uses: actions/deploy-pages@v4
